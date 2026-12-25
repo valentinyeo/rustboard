@@ -104,12 +104,12 @@ fn handle_cli_flags(args: &[String]) -> Option<ExitCode> {
     let first = args.first().map(String::as_str)?;
     match first {
         "--version" | "-V" => {
-            println!("lightboard {VERSION}");
+            println!("rustboard {VERSION}");
             Some(ExitCode::SUCCESS)
         }
         "--help" | "-h" => {
             println!(
-                "lightboard {VERSION}\n\n\
+                "rustboard {VERSION}\n\n\
                  Minimal low-overhead Windows clipboard history manager.\n\n\
                  Hotkeys: Win+V (primary), Ctrl+Alt+B, F8 (hook-free RegisterHotKey).\n\
                  Flags:\n  --version                 print version\n  \
@@ -145,7 +145,7 @@ fn handle_cli_flags(args: &[String]) -> Option<ExitCode> {
                     Some(ExitCode::SUCCESS)
                 }
                 Err(err) => {
-                    eprintln!("lightboard self-test failed: {err}");
+                    eprintln!("rustboard self-test failed: {err}");
                     Some(ExitCode::from(1))
                 }
             }
@@ -160,7 +160,7 @@ fn main() -> ExitCode {
     if let Some(code) = handle_cli_flags(&args) {
         return code;
     }
-    eprintln!("lightboard GUI runs on Windows. Pass --self-test or --doctor on Linux.");
+    eprintln!("rustboard GUI runs on Windows. Pass --self-test or --doctor on Linux.");
     ExitCode::from(1)
 }
 
@@ -1081,9 +1081,9 @@ mod win_app {
             draw_utf8_line(hdc, 16, LIST_TOP + 12, msg);
             draw_utf8_line(
                 hdc,
-                rc.right - 54,
+                rc.right - 122,
                 rc.bottom - 22,
-                concat!("v", env!("CARGO_PKG_VERSION")),
+                concat!("rustboard v", env!("CARGO_PKG_VERSION")),
             );
             EndPaint(hwnd, &ps);
             return;
@@ -1177,9 +1177,9 @@ mod win_app {
         SetTextColor(hdc, c_sub);
         draw_utf8_line(
             hdc,
-            rc.right - 54,
+            rc.right - 122,
             rc.bottom - 22,
-            concat!("v", env!("CARGO_PKG_VERSION")),
+            concat!("rustboard v", env!("CARGO_PKG_VERSION")),
         );
         EndPaint(hwnd, &ps);
     }
@@ -1503,8 +1503,8 @@ mod win_app {
             let hinst = GetModuleHandleW(null());
             let msg_cls = to_wide("lightboard_msg");
             let pick_cls = to_wide("lightboard_picker");
-            let win_name = to_wide("lightboard");
-            let pick_title = to_wide("Clipboard History");
+            let win_name = to_wide("rustboard");
+            let pick_title = to_wide("RustBoard");
 
             let wc_msg = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,

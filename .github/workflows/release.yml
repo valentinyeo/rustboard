@@ -22,13 +22,13 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/release/lightboard.exe dist/lightboard-windows-x64.exe
+          Copy-Item target/release/rustboard.exe dist/rustboard-windows-x64.exe
           Copy-Item tools/free-win-v.ps1 dist/free-win-v.ps1
-          $hash = (Get-FileHash dist/lightboard-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
-          "$hash  lightboard-windows-x64.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+          $hash = (Get-FileHash dist/rustboard-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  rustboard-windows-x64.exe" | Set-Content -Encoding ascii dist/SHA256SUMS.txt
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.1.0' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.2.0' }}
           generate_release_notes: true
           files: dist/*

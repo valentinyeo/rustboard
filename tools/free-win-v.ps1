@@ -42,7 +42,7 @@ if ($Undo) {
     }
 } else {
     if (-not [string]::IsNullOrEmpty($existing) -and ($existing.IndexOf('V') -ge 0 -or $existing.IndexOf('v') -ge 0)) {
-        Write-Host "DisabledHotkeys already contains V ('$existing') - Win+V is already free for lightboard." -ForegroundColor Yellow
+        Write-Host "DisabledHotkeys already contains V ('$existing') - Win+V is already free for rustboard." -ForegroundColor Yellow
         if (-not $NoRestart) {
             exit 0
         }
@@ -66,4 +66,4 @@ Write-Host "Restarting Explorer for the change to take effect..." -ForegroundCol
 Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
 Start-Process explorer.exe
-Write-Host "Done. Restart lightboard (or wait for it to re-register Win+V on next launch)." -ForegroundColor Green
+Write-Host "Done. Restart rustboard (or wait for it to re-register Win+V on next launch)." -ForegroundColor Green

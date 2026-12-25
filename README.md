@@ -1,4 +1,4 @@
-# lightboard-rs
+# rustboard
 
 Minimal, low-overhead Windows clipboard history manager rewritten in Rust from Zig.
 
@@ -13,7 +13,7 @@ Minimal, low-overhead Windows clipboard history manager rewritten in Rust from Z
 
 ## Downloads
 
-Pre-built Windows executable (`lightboard-windows-x64.exe`), `free-win-v.ps1`, and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/valentinyeo/lightboard-rs/releases).
+Pre-built Windows executable (`rustboard-windows-x64.exe`), `free-win-v.ps1`, and `SHA256SUMS.txt` are published on [GitHub Releases](https://github.com/valentinyeo/rustboard/releases).
 
 ## Verification
 
