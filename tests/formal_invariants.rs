@@ -39,10 +39,9 @@ proptest! {
     ) {
         let mut h = History::new(max_items);
         let mut picker = PickerState::default();
-        let mut ts = 1i64;
 
-        for action in actions {
-            ts += 1;
+        for (step, action) in actions.into_iter().enumerate() {
+            let ts = (step as i64) + 2;
             match action {
                 HistAction::PushText(t, sticky) => {
                     h.push(Entry { ts_unix: ts, item: Item::Text(t), sticky });
