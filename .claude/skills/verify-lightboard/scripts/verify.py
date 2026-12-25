@@ -72,12 +72,13 @@ def main() -> int:
         }
         report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"PASS: verified {len(steps)} steps, proof saved to {report_path}")
-        return 0
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-        if not report_path.exists():
-            print("ERROR: proof artifact missing after cleanup", file=sys.stderr)
-            return 1
+
+    if not report_path.exists():
+        print("ERROR: proof artifact missing after cleanup", file=sys.stderr)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

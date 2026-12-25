@@ -111,7 +111,7 @@ fn handle_cli_flags(args: &[String]) -> Option<ExitCode> {
             println!(
                 "lightboard {VERSION}\n\n\
                  Minimal low-overhead Windows clipboard history manager.\n\n\
-                 Hotkeys: Win+V (primary), Ctrl+Alt+B, F8 (no WH_KEYBOARD_LL).\n\
+                 Hotkeys: Win+V (primary), Ctrl+Alt+B, F8 (hook-free RegisterHotKey).\n\
                  Flags:\n  --version                 print version\n  \
                  --help                    show help\n  \
                  --doctor                  check runtime readiness\n  \
