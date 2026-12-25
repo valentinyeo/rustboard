@@ -228,7 +228,7 @@ mod win_app {
         GetAsyncKeyState, RegisterHotKey, SendInput, SetFocus, UnregisterHotKey, INPUT, INPUT_0,
         INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_WIN,
         VK_B, VK_CONTROL, VK_DELETE, VK_DOWN, VK_ESCAPE, VK_F8, VK_J, VK_K, VK_LWIN, VK_MENU,
-        VK_NEXT, VK_PRIOR, VK_RETURN, VK_RWIN, VK_S, VK_TAB, VK_UP, VK_V, VK_X,
+        VK_NEXT, VK_P, VK_PRIOR, VK_RETURN, VK_RWIN, VK_S, VK_TAB, VK_UP, VK_V, VK_X,
     };
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -419,14 +419,87 @@ mod win_app {
         static APP: RefCell<Option<AppState>> = const { RefCell::new(None) };
     }
 
-    fn with_app<F, R>(f: F) -> R
+    fn with_app<F, R>(f: F) -> Option<R>
     where
         F: FnOnce(&mut AppState) -> R,
     {
         APP.with(|cell| {
-            let mut b = cell.borrow_mut();
-            f(b.as_mut().expect("app initialized"))
+            let mut b = cell.try_borrow_mut().ok()?;
+            Some(f(b.as_mut()?))
         })
+    }
+
+    enum PickerEffect {
+        None,
+        Show(HWND),
+        Hide(HWND),
+        Focus(HWND),
+        Paste { picker: HWND, target: HWND },
+        OpenPreview { picker: HWND, path: PathBuf },
+    }
+
+    unsafe fn apply_effect(effect: PickerEffect) {
+        match effect {
+            PickerEffect::None => {}
+            PickerEffect::Show(picker) => {
+                if picker.is_null() {
+                    return;
+                }
+                let fg = GetForegroundWindow();
+                InvalidateRect(picker, null(), 1);
+                ShowWindow(picker, SW_SHOW);
+                let my_tid = GetCurrentThreadId();
+                if !fg.is_null() && fg != picker {
+                    let fg_tid = GetWindowThreadProcessId(fg, null_mut());
+                    if fg_tid != 0 && fg_tid != my_tid {
+                        AttachThreadInput(my_tid, fg_tid, 1);
+                        BringWindowToTop(picker);
+                        SetForegroundWindow(picker);
+                        SetFocus(picker);
+                        AttachThreadInput(my_tid, fg_tid, 0);
+                        return;
+                    }
+                }
+                BringWindowToTop(picker);
+                SetForegroundWindow(picker);
+                SetFocus(picker);
+            }
+            PickerEffect::Hide(picker) => {
+                if !picker.is_null() && IsWindowVisible(picker) != 0 {
+                    ShowWindow(picker, SW_HIDE);
+                }
+            }
+            PickerEffect::Focus(picker) => {
+                if !picker.is_null() {
+                    SetFocus(picker);
+                }
+            }
+            PickerEffect::Paste { picker, target } => {
+                if !picker.is_null() && IsWindowVisible(picker) != 0 {
+                    ShowWindow(picker, SW_HIDE);
+                }
+                if !target.is_null() && target != picker {
+                    SetForegroundWindow(target);
+                    Sleep(140);
+                }
+                send_ctrl_v();
+            }
+            PickerEffect::OpenPreview { picker, path } => {
+                if !picker.is_null() && IsWindowVisible(picker) != 0 {
+                    ShowWindow(picker, SW_HIDE);
+                }
+                let verb = to_wide("open");
+                let target = to_wide(&path.to_string_lossy());
+                ShellExecuteW(
+                    null_mut(),
+                    verb.as_ptr(),
+                    target.as_ptr(),
+                    null(),
+                    null(),
+                    SW_SHOW,
+                );
+            }
+        }
     }
 
     unsafe extern "system" fn foreground_event_proc(
@@ -781,107 +854,67 @@ mod win_app {
             self.clamp_view();
         }
 
-        fn hide_picker(&self) {
-            unsafe {
-                if !self.picker_hwnd.is_null() && IsWindowVisible(self.picker_hwnd) != 0 {
-                    ShowWindow(self.picker_hwnd, SW_HIDE);
-                }
-            }
+        fn prepare_hide(&self) -> PickerEffect {
+            PickerEffect::Hide(self.picker_hwnd)
         }
 
-        fn show_picker(&mut self) {
+        fn prepare_show(&mut self) -> PickerEffect {
             unsafe {
                 let fg = GetForegroundWindow();
                 if !fg.is_null() && fg != self.picker_hwnd && fg != self.message_hwnd {
                     self.last_target_hwnd = fg;
                 }
-                self.picker.reset_active_view();
-                InvalidateRect(self.picker_hwnd, null(), 1);
-                ShowWindow(self.picker_hwnd, SW_SHOW);
-                let my_tid = GetCurrentThreadId();
-                if !fg.is_null() && fg != self.picker_hwnd {
-                    let fg_tid = GetWindowThreadProcessId(fg, null_mut());
-                    if fg_tid != 0 && fg_tid != my_tid {
-                        AttachThreadInput(my_tid, fg_tid, 1);
-                        BringWindowToTop(self.picker_hwnd);
-                        SetForegroundWindow(self.picker_hwnd);
-                        SetFocus(self.picker_hwnd);
-                        AttachThreadInput(my_tid, fg_tid, 0);
-                        return;
-                    }
-                }
-                BringWindowToTop(self.picker_hwnd);
-                SetForegroundWindow(self.picker_hwnd);
-                SetFocus(self.picker_hwnd);
             }
+            self.picker.reset_active_view();
+            PickerEffect::Show(self.picker_hwnd)
         }
 
-        fn toggle_picker(&mut self) {
+        fn prepare_toggle(&mut self) -> PickerEffect {
             unsafe {
                 if IsWindowVisible(self.picker_hwnd) != 0 {
-                    self.hide_picker();
+                    self.prepare_hide()
                 } else {
-                    self.show_picker();
+                    self.prepare_show()
                 }
             }
         }
 
-        fn paste_selected(&mut self) {
+        fn prepare_paste(&mut self) -> PickerEffect {
             let Some(real_idx) = self.picker.selected_real_index(&self.history) else {
-                return;
+                return PickerEffect::None;
             };
             let entry = self.history.entries()[real_idx].clone();
             if !restore_to_clipboard(&self.images, &entry) {
-                return;
+                return PickerEffect::None;
             }
             self.ignore_updates = 1;
-            self.hide_picker();
-            unsafe {
-                let target = if !self.last_target_hwnd.is_null()
-                    && self.last_target_hwnd != self.picker_hwnd
-                {
-                    self.last_target_hwnd
-                } else {
-                    null_mut()
-                };
-                if !target.is_null() {
-                    SetForegroundWindow(target);
-                    Sleep(140);
-                }
+            PickerEffect::Paste {
+                picker: self.picker_hwnd,
+                target: self.last_target_hwnd,
             }
-            send_ctrl_v();
         }
 
-        fn open_selected_image(&self) {
+        fn prepare_open_image(&self) -> PickerEffect {
             let Some(real_idx) = self.picker.selected_real_index(&self.history) else {
-                return;
+                return PickerEffect::None;
             };
             let Item::Image(meta) = &self.history.entries()[real_idx].item else {
-                return;
+                return PickerEffect::None;
             };
             let Some(raw) = self.images.load(meta.file_id, meta.raw_size) else {
-                return;
+                return PickerEffect::None;
             };
             let Some(bmp) = build_bmp_file(&raw) else {
-                return;
+                return PickerEffect::None;
             };
             let preview_path = self.data_dir.join("preview.bmp");
             if fs::write(&preview_path, &bmp).is_err() {
-                return;
+                return PickerEffect::None;
             }
-            let verb = to_wide("open");
-            let target = to_wide(&preview_path.to_string_lossy());
-            unsafe {
-                ShellExecuteW(
-                    null_mut(),
-                    verb.as_ptr(),
-                    target.as_ptr(),
-                    null(),
-                    null(),
-                    SW_SHOW,
-                );
+            PickerEffect::OpenPreview {
+                picker: self.picker_hwnd,
+                path: preview_path,
             }
-            self.hide_picker();
         }
 
         fn delete_selected(&mut self) {
@@ -1158,13 +1191,17 @@ mod win_app {
                     || wp == HOTKEY_ID_F8 as usize
                     || wp == HOTKEY_ID_WINV as usize
                 {
-                    with_app(|app| {
+                    let eff = with_app(|app| {
                         let now = now_millis();
                         if now - app.hotkey_debounce >= 300 {
                             app.hotkey_debounce = now;
-                            app.toggle_picker();
+                            app.prepare_toggle()
+                        } else {
+                            PickerEffect::None
                         }
-                    });
+                    })
+                    .unwrap_or(PickerEffect::None);
+                    apply_effect(eff);
                 }
                 0
             }
@@ -1188,10 +1225,10 @@ mod win_app {
                 0
             }
             WM_TIMER if wp == HOTKEY_POLL_TIMER_ID => {
-                with_app(|app| {
+                let eff = with_app(|app| {
                     let now = now_millis();
                     if now - app.hotkey_debounce < 300 {
-                        return;
+                        return PickerEffect::None;
                     }
                     let triggered = (app.winv_poll
                         && (high_bit_set(GetAsyncKeyState(VK_LWIN as i32))
@@ -1204,24 +1241,30 @@ mod win_app {
                         || (app.f8_poll && high_bit_set(GetAsyncKeyState(VK_F8 as i32)));
                     if triggered {
                         app.hotkey_debounce = now;
-                        app.toggle_picker();
+                        app.prepare_toggle()
+                    } else {
+                        PickerEffect::None
                     }
-                });
+                })
+                .unwrap_or(PickerEffect::None);
+                apply_effect(eff);
                 0
             }
             WM_ACTIVATE => {
-                let handled = with_app(|app| {
+                let (handled, eff) = with_app(|app| {
                     if hwnd == app.picker_hwnd {
-                        if (wp & 0xFFFF) == WA_INACTIVE as usize {
-                            app.hide_picker();
+                        let eff = if (wp & 0xFFFF) == WA_INACTIVE as usize {
+                            app.prepare_hide()
                         } else {
-                            SetFocus(app.picker_hwnd);
-                        }
-                        true
+                            PickerEffect::Focus(app.picker_hwnd)
+                        };
+                        (true, eff)
                     } else {
-                        false
+                        (false, PickerEffect::None)
                     }
-                });
+                })
+                .unwrap_or((false, PickerEffect::None));
+                apply_effect(eff);
                 if handled {
                     0
                 } else {
@@ -1229,14 +1272,15 @@ mod win_app {
                 }
             }
             WM_KILLFOCUS => {
-                let handled = with_app(|app| {
+                let (handled, eff) = with_app(|app| {
                     if hwnd == app.picker_hwnd {
-                        app.hide_picker();
-                        true
+                        (true, app.prepare_hide())
                     } else {
-                        false
+                        (false, PickerEffect::None)
                     }
-                });
+                })
+                .unwrap_or((false, PickerEffect::None));
+                apply_effect(eff);
                 if handled {
                     0
                 } else {
@@ -1244,28 +1288,30 @@ mod win_app {
                 }
             }
             WM_KEYDOWN => {
-                let handled = with_app(|app| {
+                let (handled, eff) = with_app(|app| {
                     if hwnd != app.picker_hwnd {
-                        return false;
+                        return (false, PickerEffect::None);
                     }
                     let ctrl = high_bit_set(GetAsyncKeyState(VK_CONTROL as i32));
-                    match wp as u16 {
-                        x if x == VK_ESCAPE => app.hide_picker(),
+                    let eff = match wp as u16 {
+                        x if x == VK_ESCAPE => app.prepare_hide(),
                         x if x == VK_UP || x == VK_K => {
                             app.picker.move_selection(&app.history, -1);
                             app.ensure_selection_visible();
                             InvalidateRect(app.picker_hwnd, null(), 1);
+                            PickerEffect::None
                         }
                         x if x == VK_DOWN || x == VK_J => {
                             app.picker.move_selection(&app.history, 1);
                             app.ensure_selection_visible();
                             InvalidateRect(app.picker_hwnd, null(), 1);
+                            PickerEffect::None
                         }
                         x if x == VK_RETURN => {
                             if ctrl {
-                                app.open_selected_image();
+                                app.prepare_open_image()
                             } else {
-                                app.paste_selected();
+                                app.prepare_paste()
                             }
                         }
                         x if x == VK_PRIOR || x == VK_NEXT => {
@@ -1276,6 +1322,7 @@ mod win_app {
                             app.picker.active_view_mut().scroll_px += delta;
                             app.clamp_view();
                             InvalidateRect(app.picker_hwnd, null(), 1);
+                            PickerEffect::None
                         }
                         x if x == VK_DELETE => {
                             if ctrl && app.picker.active_tab == ActiveTab::History {
@@ -1283,18 +1330,28 @@ mod win_app {
                             } else {
                                 app.delete_selected();
                             }
+                            PickerEffect::None
                         }
-                        x if x == VK_X => app.delete_selected(),
-                        x if x == VK_S => app.toggle_sticky(),
+                        x if x == VK_X => {
+                            app.delete_selected();
+                            PickerEffect::None
+                        }
+                        x if x == VK_S || x == VK_P => {
+                            app.toggle_sticky();
+                            PickerEffect::None
+                        }
                         x if x == VK_TAB => {
                             app.picker.toggle_tab(&app.history);
                             app.clamp_view();
                             InvalidateRect(app.picker_hwnd, null(), 1);
+                            PickerEffect::None
                         }
-                        _ => {}
-                    }
-                    true
-                });
+                        _ => PickerEffect::None,
+                    };
+                    (true, eff)
+                })
+                .unwrap_or((false, PickerEffect::None));
+                apply_effect(eff);
                 if handled {
                     0
                 } else {
@@ -1304,9 +1361,9 @@ mod win_app {
             WM_LBUTTONDOWN => {
                 let click_x = (lp as usize & 0xFFFF) as u16 as i16 as i32;
                 let click_y = ((lp as usize >> 16) & 0xFFFF) as u16 as i16 as i32;
-                let handled = with_app(|app| {
+                let (handled, eff) = with_app(|app| {
                     if hwnd != app.picker_hwnd {
-                        return false;
+                        return (false, PickerEffect::None);
                     }
                     if (TAB_Y..LIST_TOP).contains(&click_y) {
                         if (16..80).contains(&click_x) {
@@ -1318,7 +1375,7 @@ mod win_app {
                             app.clamp_view();
                             InvalidateRect(app.picker_hwnd, null(), 1);
                         }
-                        return true;
+                        return (true, PickerEffect::None);
                     }
                     let (cw, ch) = app.client_size();
                     let viewport_h = list_viewport_height(ch);
@@ -1329,11 +1386,12 @@ mod win_app {
                         || click_x < CARD_LEFT
                         || click_x > card_right
                     {
-                        return true;
+                        return (true, PickerEffect::None);
                     }
                     let list_y = click_y - LIST_TOP + app.picker.active_view().scroll_px;
                     let indices = app.picker.filtered_indices(&app.history);
                     let mut item_top = 0;
+                    let mut eff = PickerEffect::None;
                     for (i, &real_idx) in indices.iter().enumerate() {
                         let card_h =
                             app.entry_card_height(&app.history.entries()[real_idx], card_w);
@@ -1353,14 +1411,16 @@ mod win_app {
                             } else {
                                 app.ensure_selection_visible();
                                 InvalidateRect(app.picker_hwnd, null(), 1);
-                                app.paste_selected();
+                                eff = app.prepare_paste();
                             }
                             break;
                         }
                         item_top += card_h + CARD_GAP;
                     }
-                    true
-                });
+                    (true, eff)
+                })
+                .unwrap_or((false, PickerEffect::None));
+                apply_effect(eff);
                 if handled {
                     0
                 } else {
@@ -1392,7 +1452,8 @@ mod win_app {
                     } else {
                         false
                     }
-                });
+                })
+                .unwrap_or(false);
                 if handled {
                     0
                 } else {
@@ -1400,14 +1461,15 @@ mod win_app {
                 }
             }
             WM_CLOSE => {
-                let handled = with_app(|app| {
+                let (handled, eff) = with_app(|app| {
                     if hwnd == app.picker_hwnd {
-                        app.hide_picker();
-                        true
+                        (true, app.prepare_hide())
                     } else {
-                        false
+                        (false, PickerEffect::None)
                     }
-                });
+                })
+                .unwrap_or((false, PickerEffect::None));
+                apply_effect(eff);
                 if handled {
                     0
                 } else {
