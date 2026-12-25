@@ -239,11 +239,7 @@ impl History {
                     if version >= 3 {
                         let file_id = reader.read_i64()?;
                         let raw_size = reader.read_u32()?;
-                        let content_hash = if version >= 4 {
-                            reader.read_u64()?
-                        } else {
-                            0
-                        };
+                        let content_hash = if version >= 4 { reader.read_u64()? } else { 0 };
                         history.push(Entry {
                             ts_unix,
                             item: Item::Image(ImageMeta {
@@ -323,9 +319,7 @@ fn is_duplicate(a: &Entry, b: &Entry) -> bool {
     match (&a.item, &b.item) {
         (Item::Text(at), Item::Text(bt)) => at == bt,
         (Item::Image(ai), Item::Image(bi)) => {
-            ai.raw_size == bi.raw_size
-                && ai.content_hash != 0
-                && ai.content_hash == bi.content_hash
+            ai.raw_size == bi.raw_size && ai.content_hash != 0 && ai.content_hash == bi.content_hash
         }
         _ => false,
     }

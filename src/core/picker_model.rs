@@ -89,7 +89,10 @@ impl PickerState {
         if indices.is_empty() {
             return None;
         }
-        let pos = self.active_view().selected_from_newest.min(indices.len() - 1);
+        let pos = self
+            .active_view()
+            .selected_from_newest
+            .min(indices.len() - 1);
         Some(indices[pos])
     }
 
@@ -143,7 +146,13 @@ pub fn wrap_text_lines(src: &str, max_chars: usize) -> Vec<String> {
     let sanitized: String = src
         .chars()
         .take(512)
-        .map(|c| if c == '\r' || c == '\n' || c == '\t' { ' ' } else { c })
+        .map(|c| {
+            if c == '\r' || c == '\n' || c == '\t' {
+                ' '
+            } else {
+                c
+            }
+        })
         .collect();
     let chars: Vec<char> = sanitized.chars().collect();
     let mut lines: Vec<String> = Vec::new();

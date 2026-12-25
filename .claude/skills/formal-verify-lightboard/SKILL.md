@@ -32,4 +32,4 @@ python3 .claude/skills/formal-verify-lightboard/scripts/check-mutation.py
 ## Coverage Record
 
 - Files: `src/core/privacy.rs`, `src/core/history.rs`, `src/core/picker_model.rs`, `src/core/dib.rs`
-- Sync commit: initial `main` commit
+- Sync status: audited after rustfmt + clippy fixes (zero behavioral change)

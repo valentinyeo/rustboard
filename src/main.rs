@@ -80,8 +80,8 @@ fn run_self_test(data_dir: Option<PathBuf>) -> Result<String, String> {
         history
             .save_atomic(&hist_path)
             .map_err(|e| format!("save_atomic failed: {e}"))?;
-        let reloaded = History::load_file(&hist_path, 3)
-            .map_err(|e| format!("load_file failed: {e}"))?;
+        let reloaded =
+            History::load_file(&hist_path, 3).map_err(|e| format!("load_file failed: {e}"))?;
         if reloaded != history {
             return Err("history persistence roundtrip mismatch".to_string());
         }
@@ -120,7 +120,11 @@ fn handle_cli_flags(args: &[String]) -> Option<ExitCode> {
             Some(ExitCode::SUCCESS)
         }
         "--doctor" => {
-            let platform = if cfg!(windows) { "windows" } else { "non-windows" };
+            let platform = if cfg!(windows) {
+                "windows"
+            } else {
+                "non-windows"
+            };
             let data_dir = env::var("LOCALAPPDATA")
                 .map(|p| PathBuf::from(p).join("lightboard"))
                 .unwrap_or_else(|_| PathBuf::from(".lightboard"));
@@ -318,7 +322,8 @@ mod win_app {
             let mut ws_size = 0u32;
             let mut frag_size = 0u32;
             let fmt = COMPRESSION_FORMAT_LZNT1 | COMPRESSION_ENGINE_STANDARD;
-            let status = unsafe { RtlGetCompressionWorkSpaceSize(fmt, &mut ws_size, &mut frag_size) };
+            let status =
+                unsafe { RtlGetCompressionWorkSpaceSize(fmt, &mut ws_size, &mut frag_size) };
             let workspace = if status >= 0 && ws_size > 0 {
                 vec![0u8; ws_size as usize]
             } else {
@@ -501,8 +506,7 @@ mod win_app {
             let history_name = to_wide("CanIncludeInClipboardHistory");
             let exclude_fmt = RegisterClipboardFormatW(exclude_name.as_ptr());
             let history_fmt = RegisterClipboardFormatW(history_name.as_ptr());
-            let exclude_present =
-                exclude_fmt != 0 && IsClipboardFormatAvailable(exclude_fmt) != 0;
+            let exclude_present = exclude_fmt != 0 && IsClipboardFormatAvailable(exclude_fmt) != 0;
             let mut can_include: Option<u32> = None;
             if history_fmt != 0 && IsClipboardFormatAvailable(history_fmt) != 0 {
                 let h = GetClipboardData(history_fmt);
@@ -753,7 +757,11 @@ mod win_app {
             if viewport_h <= 0 {
                 return;
             }
-            let sel = self.picker.active_view().selected_from_newest.min(indices.len() - 1);
+            let sel = self
+                .picker
+                .active_view()
+                .selected_from_newest
+                .min(indices.len() - 1);
             let mut item_top = 0;
             let mut item_h = 0;
             for (i, &real_idx) in indices.iter().enumerate() {
@@ -997,12 +1005,20 @@ mod win_app {
 
         SetTextColor(
             hdc,
-            if app.picker.active_tab == ActiveTab::History { c_accent } else { c_sub },
+            if app.picker.active_tab == ActiveTab::History {
+                c_accent
+            } else {
+                c_sub
+            },
         );
         draw_utf8_line(hdc, 16, TAB_Y, "History");
         SetTextColor(
             hdc,
-            if app.picker.active_tab == ActiveTab::Pinned { c_accent } else { c_sub },
+            if app.picker.active_tab == ActiveTab::Pinned {
+                c_accent
+            } else {
+                c_sub
+            },
         );
         draw_utf8_line(hdc, 90, TAB_Y, "Pinned");
         let (ux, uw) = if app.picker.active_tab == ActiveTab::History {
@@ -1030,7 +1046,12 @@ mod win_app {
                 "No pinned entries"
             };
             draw_utf8_line(hdc, 16, LIST_TOP + 12, msg);
-            draw_utf8_line(hdc, rc.right - 54, rc.bottom - 22, concat!("v", env!("CARGO_PKG_VERSION")));
+            draw_utf8_line(
+                hdc,
+                rc.right - 54,
+                rc.bottom - 22,
+                concat!("v", env!("CARGO_PKG_VERSION")),
+            );
             EndPaint(hwnd, &ps);
             return;
         }
@@ -1038,7 +1059,11 @@ mod win_app {
         let card_w = card_width_from_client(rc.right - rc.left);
         let viewport_h = list_viewport_height(rc.bottom - rc.top);
         let scroll_px = app.picker.active_view().scroll_px;
-        let selected = app.picker.active_view().selected_from_newest.min(indices.len() - 1);
+        let selected = app
+            .picker
+            .active_view()
+            .selected_from_newest
+            .min(indices.len() - 1);
 
         let saved = SaveDC(hdc);
         IntersectClipRect(hdc, 0, LIST_TOP, rc.right, LIST_TOP + viewport_h);
@@ -1072,7 +1097,12 @@ mod win_app {
                     DeleteObject(b);
                 }
                 SetTextColor(hdc, if entry.sticky { c_accent } else { c_dim });
-                draw_utf8_line(hdc, row_rc.right - 42, row_rc.top + 4, if entry.sticky { "●" } else { "○" });
+                draw_utf8_line(
+                    hdc,
+                    row_rc.right - 42,
+                    row_rc.top + 4,
+                    if entry.sticky { "●" } else { "○" },
+                );
                 SetTextColor(hdc, c_sub);
                 draw_utf8_line(hdc, row_rc.right - 20, row_rc.top + 4, "×");
                 match &entry.item {
@@ -1112,16 +1142,16 @@ mod win_app {
         RestoreDC(hdc, saved);
 
         SetTextColor(hdc, c_sub);
-        draw_utf8_line(hdc, rc.right - 54, rc.bottom - 22, concat!("v", env!("CARGO_PKG_VERSION")));
+        draw_utf8_line(
+            hdc,
+            rc.right - 54,
+            rc.bottom - 22,
+            concat!("v", env!("CARGO_PKG_VERSION")),
+        );
         EndPaint(hwnd, &ps);
     }
 
-    unsafe extern "system" fn wnd_proc(
-        hwnd: HWND,
-        msg: u32,
-        wp: WPARAM,
-        lp: LPARAM,
-    ) -> LRESULT {
+    unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
         match msg {
             WM_HOTKEY => {
                 if wp == HOTKEY_ID_ALTB as usize
@@ -1192,7 +1222,11 @@ mod win_app {
                         false
                     }
                 });
-                if handled { 0 } else { DefWindowProcW(hwnd, msg, wp, lp) }
+                if handled {
+                    0
+                } else {
+                    DefWindowProcW(hwnd, msg, wp, lp)
+                }
             }
             WM_KILLFOCUS => {
                 let handled = with_app(|app| {
@@ -1203,7 +1237,11 @@ mod win_app {
                         false
                     }
                 });
-                if handled { 0 } else { DefWindowProcW(hwnd, msg, wp, lp) }
+                if handled {
+                    0
+                } else {
+                    DefWindowProcW(hwnd, msg, wp, lp)
+                }
             }
             WM_KEYDOWN => {
                 let handled = with_app(|app| {
@@ -1257,7 +1295,11 @@ mod win_app {
                     }
                     true
                 });
-                if handled { 0 } else { DefWindowProcW(hwnd, msg, wp, lp) }
+                if handled {
+                    0
+                } else {
+                    DefWindowProcW(hwnd, msg, wp, lp)
+                }
             }
             WM_LBUTTONDOWN => {
                 let click_x = (lp as usize & 0xFFFF) as u16 as i16 as i32;
@@ -1266,7 +1308,7 @@ mod win_app {
                     if hwnd != app.picker_hwnd {
                         return false;
                     }
-                    if click_y >= TAB_Y && click_y < LIST_TOP {
+                    if (TAB_Y..LIST_TOP).contains(&click_y) {
                         if (16..80).contains(&click_x) {
                             app.picker.switch_tab(ActiveTab::History, &app.history);
                             app.clamp_view();
@@ -1293,13 +1335,20 @@ mod win_app {
                     let indices = app.picker.filtered_indices(&app.history);
                     let mut item_top = 0;
                     for (i, &real_idx) in indices.iter().enumerate() {
-                        let card_h = app.entry_card_height(&app.history.entries()[real_idx], card_w);
+                        let card_h =
+                            app.entry_card_height(&app.history.entries()[real_idx], card_w);
                         if list_y >= item_top && list_y < item_top + card_h {
                             let local_y = list_y - item_top;
                             app.picker.active_view_mut().selected_from_newest = i;
-                            if click_x >= card_right - 28 && click_x <= card_right - 4 && local_y < 24 {
+                            if click_x >= card_right - 28
+                                && click_x <= card_right - 4
+                                && local_y < 24
+                            {
                                 app.delete_selected();
-                            } else if click_x >= card_right - 52 && click_x < card_right - 28 && local_y < 24 {
+                            } else if click_x >= card_right - 52
+                                && click_x < card_right - 28
+                                && local_y < 24
+                            {
                                 app.toggle_sticky();
                             } else {
                                 app.ensure_selection_visible();
@@ -1312,7 +1361,11 @@ mod win_app {
                     }
                     true
                 });
-                if handled { 0 } else { DefWindowProcW(hwnd, msg, wp, lp) }
+                if handled {
+                    0
+                } else {
+                    DefWindowProcW(hwnd, msg, wp, lp)
+                }
             }
             WM_MOUSEWHEEL => {
                 let delta = ((wp >> 16) & 0xFFFF) as u16 as i16;
@@ -1340,7 +1393,11 @@ mod win_app {
                         false
                     }
                 });
-                if handled { 0 } else { DefWindowProcW(hwnd, msg, wp, lp) }
+                if handled {
+                    0
+                } else {
+                    DefWindowProcW(hwnd, msg, wp, lp)
+                }
             }
             WM_CLOSE => {
                 let handled = with_app(|app| {
@@ -1351,7 +1408,11 @@ mod win_app {
                         false
                     }
                 });
-                if handled { 0 } else { DefWindowProcW(hwnd, msg, wp, lp) }
+                if handled {
+                    0
+                } else {
+                    DefWindowProcW(hwnd, msg, wp, lp)
+                }
             }
             WM_DESTROY => {
                 with_app(|app| {
@@ -1454,9 +1515,12 @@ mod win_app {
             let face = to_wide("Segoe UI Variable");
             let ui_font = CreateFontW(-14, 0, 0, 0, 400, 0, 0, 0, 0, 0, 0, 0, 0, face.as_ptr());
 
-            let winv_ok =
-                RegisterHotKey(message_hwnd, HOTKEY_ID_WINV, MOD_WIN | MOD_NOREPEAT, VK_V as u32)
-                    != 0;
+            let winv_ok = RegisterHotKey(
+                message_hwnd,
+                HOTKEY_ID_WINV,
+                MOD_WIN | MOD_NOREPEAT,
+                VK_V as u32,
+            ) != 0;
             let altb_ok = RegisterHotKey(
                 message_hwnd,
                 HOTKEY_ID_ALTB,
