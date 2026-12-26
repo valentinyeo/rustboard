@@ -235,11 +235,11 @@ mod win_app {
         BringWindowToTop, CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowW,
         GetClientRect, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, IsWindowVisible,
         KillTimer, LoadCursorW, LoadIconW, PostMessageW, PostQuitMessage, RegisterClassExW,
-        SetCoalescableTimer, SetForegroundWindow,
-        ShowWindow, TranslateMessage, CW_USEDEFAULT, EVENT_SYSTEM_FOREGROUND, IDC_ARROW, MSG,
-        SW_HIDE, SW_SHOW, WA_INACTIVE, WINEVENT_OUTOFCONTEXT, WM_ACTIVATE, WM_CLIPBOARDUPDATE,
-        WM_CLOSE, WM_DESTROY, WM_HOTKEY, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_MOUSEWHEEL,
-        WM_PAINT, WM_TIMER, WNDCLASSEXW, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW,
+        SetCoalescableTimer, SetForegroundWindow, ShowWindow, TranslateMessage, CW_USEDEFAULT,
+        EVENT_SYSTEM_FOREGROUND, IDC_ARROW, MSG, SW_HIDE, SW_SHOW, WA_INACTIVE,
+        WINEVENT_OUTOFCONTEXT, WM_ACTIVATE, WM_CLIPBOARDUPDATE, WM_CLOSE, WM_DESTROY, WM_HOTKEY,
+        WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_MOUSEWHEEL, WM_PAINT, WM_TIMER, WNDCLASSEXW,
+        WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW,
     };
 
     const CF_DIB: u32 = 8;
@@ -1530,7 +1530,7 @@ mod win_app {
             if RegisterClassExW(&wc_msg) == 0 {
                 return;
             }
-            let app_icon = LoadIconW(hinst, 1 as *const u16);
+            let app_icon = LoadIconW(hinst, std::ptr::without_provenance::<u16>(1));
             let wc_pick = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
                 style: 0,
