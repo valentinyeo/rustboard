@@ -232,9 +232,10 @@ mod win_app {
     };
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        BringWindowToTop, CreateWindowExW, DefWindowProcW, DispatchMessageW, GetClientRect,
-        GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, IsWindowVisible, KillTimer,
-        LoadCursorW, PostQuitMessage, RegisterClassExW, SetCoalescableTimer, SetForegroundWindow,
+        BringWindowToTop, CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowW,
+        GetClientRect, GetForegroundWindow, GetMessageW, GetWindowThreadProcessId, IsWindowVisible,
+        KillTimer, LoadCursorW, LoadIconW, PostMessageW, PostQuitMessage, RegisterClassExW,
+        SetCoalescableTimer, SetForegroundWindow,
         ShowWindow, TranslateMessage, CW_USEDEFAULT, EVENT_SYSTEM_FOREGROUND, IDC_ARROW, MSG,
         SW_HIDE, SW_SHOW, WA_INACTIVE, WINEVENT_OUTOFCONTEXT, WM_ACTIVATE, WM_CLIPBOARDUPDATE,
         WM_CLOSE, WM_DESTROY, WM_HOTKEY, WM_KEYDOWN, WM_KILLFOCUS, WM_LBUTTONDOWN, WM_MOUSEWHEEL,
@@ -1506,6 +1507,12 @@ mod win_app {
             let win_name = to_wide("rustboard");
             let pick_title = to_wide("RustBoard");
 
+            let existing = FindWindowW(msg_cls.as_ptr(), null());
+            if !existing.is_null() {
+                PostMessageW(existing, WM_HOTKEY, HOTKEY_ID_WINV as usize, 0);
+                return;
+            }
+
             let wc_msg = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
                 style: 0,
@@ -1523,6 +1530,7 @@ mod win_app {
             if RegisterClassExW(&wc_msg) == 0 {
                 return;
             }
+            let app_icon = LoadIconW(hinst, 1 as *const u16);
             let wc_pick = WNDCLASSEXW {
                 cbSize: std::mem::size_of::<WNDCLASSEXW>() as u32,
                 style: 0,
@@ -1530,12 +1538,12 @@ mod win_app {
                 cbClsExtra: 0,
                 cbWndExtra: 0,
                 hInstance: hinst,
-                hIcon: null_mut(),
+                hIcon: app_icon,
                 hCursor: LoadCursorW(null_mut(), IDC_ARROW),
                 hbrBackground: null_mut(),
                 lpszMenuName: null(),
                 lpszClassName: pick_cls.as_ptr(),
-                hIconSm: null_mut(),
+                hIconSm: app_icon,
             };
             if RegisterClassExW(&wc_pick) == 0 {
                 return;
